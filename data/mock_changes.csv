@@ -1,0 +1,4 @@
+timestamp,scope_level,scope_id,change_type,change_payload
+2026-03-01T09:10:00,account,acct_1,keyword_add,Added broad-match keyword set
+2026-03-01T11:00:00,campaign,camp_12,match_type_edit,Changed phrase to broad on top ad group
+2026-03-02T08:45:00,campaign,camp_7,budget_change,Increased budget by 25 percent
