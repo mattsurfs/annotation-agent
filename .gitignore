@@ -3,3 +3,7 @@ __pycache__/
 .venv/
 *.pyc
 data/annotation_engine.db
+# Local SSH/private key material should never be committed
+mattbrownerepo
+mattbrownerepo.pub
+*.pem

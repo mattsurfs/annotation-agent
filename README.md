@@ -8,43 +8,87 @@ Local-first app that ingests Google Ads change events + GA4 performance, groups 
 - Grouping window: `48 hours`.
 - Refresh cadence: twice daily at 06:00 and 18:00 America/Los_Angeles.
 
+## Current build status
+- Sprint 1 complete: schema, demo pipeline, dashboard shell, annotation engine.
+- Sprint 2 in progress: connector abstraction, incremental checkpoints, retry wrapper, sync observability APIs.
+- Live connectors now implemented with env-based auth/config (`source=live`).
+- Infra upgrade complete: FastAPI lifespan handlers + Alembic migration scaffolding.
+
 ## Stack
 - FastAPI
 - SQLite (SQLAlchemy)
 - APScheduler
-- Lightweight dashboard (Jinja + Chart.js)
+- Alembic
+- Dashboard: Jinja + Chart.js
 
-## Project layout
-- `app/main.py` app entrypoint + dashboard route
-- `app/api/routes.py` API contracts
-- `app/models.py` data model
-- `app/connectors/` ingestion connectors (mock CSV in v1 foundation)
-- `app/analysis/` grouping, stats, annotation generation, recommendations
-- `app/services.py` sync + analysis orchestration
-- `data/` demo datasets and SQLite DB file
-- `tests/` ingestion/statistics/API tests
-
-## API contracts (v1)
+## API contracts
 - `GET /api/health`
-- `POST /api/sync/run?source=mock`
+- `POST /api/sync/run?source=mock|live`
 - `GET /api/timeseries`
 - `GET /api/annotations`
 - `GET /api/sync-runs`
+- `GET /api/sync-checkpoints`
+- `GET /api/scopes/summary?scope_level=account|campaign|ad_group|keyword`
+- `GET /api/changes/recent?scope_level=...&scope_id=...`
 
-## Run locally
+## Run locally (demo mode)
 ```bash
 cd /Users/dadmin/Documents/Playground/ga4-annotation-engine
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-pip install -e .[dev]
-uvicorn app.main:app --reload
+pip install .[dev]
+uvicorn app.main:app --reload --port 8001
 ```
-Open `http://127.0.0.1:8000`.
+Open `http://127.0.0.1:8001`.
 
-## Demo flow
-1. Click `Run Sync + Analysis`.
-2. The app ingests `data/mock_changes.csv` + `data/mock_ga4.csv`.
-3. Annotation batches appear when significance + effect thresholds are met.
+Dashboard now includes:
+- KPI cards + timeline with annotation markers
+- Impact snapshot chart
+- Sync health/checkpoint panel
+- Drill-down explorer for account/campaign/ad group/keyword scope summaries and recent changes
+
+## Live connector setup
+Install live deps:
+```bash
+pip install .[live]
+```
+
+Set env vars:
+```bash
+export GA4_PROPERTY_ID="123456789"
+export GOOGLE_APPLICATION_CREDENTIALS="/abs/path/service-account.json"
+
+export GOOGLE_ADS_CUSTOMER_ID="1234567890"
+export GOOGLE_ADS_DEVELOPER_TOKEN="..."
+export GOOGLE_ADS_CLIENT_ID="..."
+export GOOGLE_ADS_CLIENT_SECRET="..."
+export GOOGLE_ADS_REFRESH_TOKEN="..."
+# optional for manager-account context
+export GOOGLE_ADS_LOGIN_CUSTOMER_ID="..."
+```
+
+Then run sync with live data:
+- Dashboard: choose `Live APIs` in the source dropdown and click sync.
+- API: `POST /api/sync/run?source=live`
+
+## Migrations (Alembic)
+Initial migration is included.
+
+Run migrations:
+```bash
+alembic upgrade head
+```
+
+If your DB already exists from pre-Alembic runs (tables already created), initialize migration state once with:
+```bash
+alembic stamp head
+```
+
+Create a new migration after model changes:
+```bash
+alembic revision --autogenerate -m "describe change"
+alembic upgrade head
+```
 
 ## Data model tables
 - `change_events(timestamp, scope_level, scope_id, change_type, change_payload, batch_id)`
@@ -52,18 +96,7 @@ Open `http://127.0.0.1:8000`.
 - `annotation_batches(batch_id, start_date, end_date, grouped_changes, confidence, summary, recommendations)`
 - `annotation_impacts(batch_id, metric_name, baseline_value, post_value, delta_pct, p_value, significant)`
 - `sync_runs(source, started_at, completed_at, status, rows_ingested, errors)`
-
-## First 10 implementation tickets
-1. Add OAuth/service-account auth plumbing for real Google Ads + GA4 APIs.
-2. Replace mock connectors with incremental API sync connectors.
-3. Add idempotency keys and upsert logic for ingestion safety.
-4. Add retry policy with exponential backoff + error classification.
-5. Add scope drill-down APIs (account -> campaign -> ad group -> keyword).
-6. Add configurable windowing and alpha/effect thresholds per environment.
-7. Add richer recommendation rules by change type combinations.
-8. Add baseline quality guardrails (seasonality/weekpart checks).
-9. Add MCC-ready account abstraction in schema/services.
-10. Add export endpoints (JSON/CSV) for agent-to-agent consumption.
+- `sync_checkpoints(source, cursor, updated_at)`
 
 ## Roadmap
 - MCC multi-account support

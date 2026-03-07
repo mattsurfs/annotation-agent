@@ -66,3 +66,12 @@ class SyncRun(Base):
     status = Column(String(30), nullable=False)
     rows_ingested = Column(Integer, nullable=False, default=0)
     errors = Column(Text, nullable=True)
+
+
+class SyncCheckpoint(Base):
+    __tablename__ = "sync_checkpoints"
+
+    id = Column(Integer, primary_key=True, index=True)
+    source = Column(String(50), nullable=False, unique=True, index=True)
+    cursor = Column(String(128), nullable=True)
+    updated_at = Column(DateTime, nullable=False)

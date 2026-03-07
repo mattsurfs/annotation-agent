@@ -9,20 +9,90 @@
   </head>
   <body>
     <main class="container">
-      <header class="topbar">
-        <h1>GA4 Annotation Engine</h1>
-        <button id="syncBtn">Run Sync + Analysis</button>
+      <header class="topbar panel glass">
+        <div>
+          <h1>GA4 Annotation Engine</h1>
+          <p class="subhead">What changed, what happened, what to do next.</p>
+        </div>
+        <div class="actions">
+          <label for="sourceSelect">Source</label>
+          <select id="sourceSelect">
+            <option value="mock" selected>Mock</option>
+            <option value="live">Live APIs</option>
+          </select>
+          <button id="syncBtn">Run Sync + Analysis</button>
+        </div>
       </header>
 
+      <section class="kpi-grid">
+        <article class="panel kpi">
+          <h3>Latest ROAS</h3>
+          <p id="kpiRoas" class="kpi-value">-</p>
+        </article>
+        <article class="panel kpi">
+          <h3>Latest Spend</h3>
+          <p id="kpiSpend" class="kpi-value">-</p>
+        </article>
+        <article class="panel kpi">
+          <h3>Conv. Rate</h3>
+          <p id="kpiConv" class="kpi-value">-</p>
+        </article>
+        <article class="panel kpi">
+          <h3>Annotations</h3>
+          <p id="kpiAnn" class="kpi-value">-</p>
+        </article>
+      </section>
+
       <section class="panel">
-        <h2>Performance Timeline</h2>
+        <div class="panel-head">
+          <h2>Performance Timeline</h2>
+          <p id="timelineMeta" class="meta"></p>
+        </div>
         <canvas id="perfChart" height="120"></canvas>
       </section>
 
+      <section class="two-col">
+        <article class="panel">
+          <h2>Latest Impact Snapshot</h2>
+          <canvas id="impactChart" height="130"></canvas>
+        </article>
+        <article class="panel">
+          <h2>Sync Health</h2>
+          <div id="syncHealth"></div>
+        </article>
+      </section>
+
       <section class="panel">
-        <h2>Annotations</h2>
+        <div class="panel-head">
+          <h2>Drill-Down Explorer</h2>
+          <div class="actions">
+            <label for="scopeLevelSelect">Scope</label>
+            <select id="scopeLevelSelect">
+              <option value="account">Account</option>
+              <option value="campaign">Campaign</option>
+              <option value="ad_group">Ad Group</option>
+              <option value="keyword">Keyword</option>
+            </select>
+          </div>
+        </div>
+        <div class="drill-grid">
+          <div>
+            <h3>Scope Metrics</h3>
+            <div id="scopeSummary"></div>
+          </div>
+          <div>
+            <h3>Recent Changes</h3>
+            <div id="recentChanges"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Annotation Narrative</h2>
         <div id="annotations"></div>
       </section>
+
+      <p id="statusLine" class="status-line"></p>
     </main>
     <script src="/static/assets/dashboard.js"></script>
   </body>
