@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.connectors.errors import ConnectorConfigError, RetryableConnectorError
 from app.core.database import get_db
 from app.models import AnnotationBatch, AnnotationImpact, ChangeEvent, GA4Timeseries, SyncCheckpoint, SyncRun
 from app.services import run_sync_and_analysis
@@ -19,6 +20,10 @@ def health() -> dict:
 def trigger_sync(source: str = Query(default="mock"), db: Session = Depends(get_db)) -> dict:
     try:
         return run_sync_and_analysis(db=db, source=source)
+    except ConnectorConfigError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RetryableConnectorError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -69,6 +74,8 @@ def timeseries(db: Session = Depends(get_db)) -> list[dict]:
             "date": str(r.date),
             "scope_level": r.scope_level,
             "scope_id": r.scope_id,
+            "parent_scope_level": r.parent_scope_level,
+            "parent_scope_id": r.parent_scope_id,
             "revenue": r.revenue,
             "spend": r.spend,
             "cpc": r.cpc,
@@ -148,6 +155,8 @@ def scope_summary(
             {
                 "scope_level": row.scope_level,
                 "scope_id": row.scope_id,
+                "parent_scope_level": row.parent_scope_level,
+                "parent_scope_id": row.parent_scope_id,
                 "date": row.date.isoformat(),
                 "revenue": row.revenue,
                 "spend": row.spend,
@@ -182,6 +191,9 @@ def recent_changes(
             "timestamp": r.timestamp.isoformat(),
             "scope_level": r.scope_level,
             "scope_id": r.scope_id,
+            "parent_scope_level": r.parent_scope_level,
+            "parent_scope_id": r.parent_scope_id,
+            "entity_name": r.entity_name,
             "change_type": r.change_type,
             "batch_id": r.batch_id,
             "payload": r.change_payload,

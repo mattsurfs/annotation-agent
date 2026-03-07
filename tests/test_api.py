@@ -50,7 +50,7 @@ def test_incremental_sync_uses_checkpoints():
 def test_live_sync_returns_clear_config_error():
     reset_db()
     res = client.post('/api/sync/run?source=live')
-    assert res.status_code == 500
+    assert res.status_code == 400
     assert "Missing" in res.json()["detail"]
 
 
@@ -66,3 +66,7 @@ def test_drilldown_endpoints():
     assert changes.status_code == 200
     change_rows = changes.json()
     assert isinstance(change_rows, list)
+
+    campaign_summary = client.get('/api/scopes/summary?scope_level=campaign')
+    assert campaign_summary.status_code == 200
+    assert isinstance(campaign_summary.json(), list)

@@ -37,6 +37,8 @@ class MockGA4Connector:
                     .first()
                 )
                 if existing:
+                    existing.parent_scope_level = row.get("parent_scope_level") or None
+                    existing.parent_scope_id = row.get("parent_scope_id") or None
                     existing.revenue = float(row["revenue"])
                     existing.spend = float(row["spend"])
                     existing.cpc = float(row["cpc"])
@@ -49,6 +51,8 @@ class MockGA4Connector:
                         date=row_date,
                         scope_level=row["scope_level"],
                         scope_id=row["scope_id"],
+                        parent_scope_level=row.get("parent_scope_level") or None,
+                        parent_scope_id=row.get("parent_scope_id") or None,
                         revenue=float(row["revenue"]),
                         spend=float(row["spend"]),
                         cpc=float(row["cpc"]),

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from math import sqrt
 
 from sqlalchemy.orm import Session
 
@@ -89,6 +90,33 @@ def _metric_impact(metric: str, baseline: list[GA4Timeseries], post: list[GA4Tim
     return base_val, post_val, delta_pct, p, significant
 
 
+def _coefficient_of_variation(values: list[float]) -> float:
+    if not values:
+        return 999.0
+    mean = sum(values) / len(values)
+    if mean <= 0:
+        return 999.0
+    variance = sum((v - mean) ** 2 for v in values) / len(values)
+    return sqrt(variance) / mean
+
+
+def _volume_guardrail(points: list[GA4Timeseries]) -> bool:
+    clicks = sum((p.spend / p.cpc) if p.cpc > 0 else 0 for p in points)
+    conversions = sum(((p.spend / p.cpc) * p.conv_rate) if p.cpc > 0 else 0 for p in points)
+    return clicks >= settings.annotation_min_clicks and conversions >= settings.annotation_min_conversions
+
+
+def _weekday_alignment(baseline: list[GA4Timeseries], post: list[GA4Timeseries]) -> bool:
+    baseline_weekdays = sorted({p.date.weekday() for p in baseline})
+    post_weekdays = sorted({p.date.weekday() for p in post})
+    return baseline_weekdays == post_weekdays
+
+
+def _baseline_stable(points: list[GA4Timeseries]) -> bool:
+    roas_values = [p.roas for p in points if p.roas > 0]
+    return _coefficient_of_variation(roas_values) <= settings.annotation_max_baseline_cv
+
+
 def generate_annotations(db: Session, ingest_batch_id: str) -> int:
     events = (
         db.query(ChangeEvent)
@@ -96,7 +124,12 @@ def generate_annotations(db: Session, ingest_batch_id: str) -> int:
         .order_by(ChangeEvent.timestamp.asc())
         .all()
     )
-    points = db.query(GA4Timeseries).order_by(GA4Timeseries.date.asc()).all()
+    points = (
+        db.query(GA4Timeseries)
+        .filter(GA4Timeseries.scope_level == "account")
+        .order_by(GA4Timeseries.date.asc())
+        .all()
+    )
     if not events or not points:
         return 0
 
@@ -109,6 +142,12 @@ def generate_annotations(db: Session, ingest_batch_id: str) -> int:
         baseline_pts = _filter_points(points, baseline_start, baseline_end)
         post_pts = _filter_points(points, post_start, post_end)
         if not baseline_pts or not post_pts:
+            continue
+        if not _weekday_alignment(baseline_pts, post_pts):
+            continue
+        if not (_volume_guardrail(baseline_pts) and _volume_guardrail(post_pts)):
+            continue
+        if not _baseline_stable(baseline_pts):
             continue
 
         metric_names = ["roas", "conv_rate", "cpa", "spend", "ctr", "cpc", "revenue"]

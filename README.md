@@ -47,6 +47,12 @@ Dashboard now includes:
 - Sync health/checkpoint panel
 - Drill-down explorer for account/campaign/ad group/keyword scope summaries and recent changes
 
+Hardening now includes:
+- Connector error classification (`config`, `retryable`, `fatal`)
+- Retry wrapper only retries transient connector failures
+- DB-level uniqueness keys for `change_events` and `ga4_timeseries`
+- Annotation guardrails (minimum volume + weekday alignment + baseline stability)
+
 ## Live connector setup
 Install live deps:
 ```bash
@@ -65,6 +71,11 @@ export GOOGLE_ADS_CLIENT_SECRET="..."
 export GOOGLE_ADS_REFRESH_TOKEN="..."
 # optional for manager-account context
 export GOOGLE_ADS_LOGIN_CUSTOMER_ID="..."
+
+# optional annotation-quality guardrails
+export ANNOTATION_MIN_CLICKS="150"
+export ANNOTATION_MIN_CONVERSIONS="10"
+export ANNOTATION_MAX_BASELINE_CV="0.5"
 ```
 
 Then run sync with live data:
@@ -91,8 +102,8 @@ alembic upgrade head
 ```
 
 ## Data model tables
-- `change_events(timestamp, scope_level, scope_id, change_type, change_payload, batch_id)`
-- `ga4_timeseries(date, scope_level, scope_id, revenue, spend, cpc, ctr, cpa, conv_rate, roas)`
+- `change_events(timestamp, scope_level, scope_id, parent_scope_level, parent_scope_id, entity_name, change_type, change_payload, batch_id)`
+- `ga4_timeseries(date, scope_level, scope_id, parent_scope_level, parent_scope_id, revenue, spend, cpc, ctr, cpa, conv_rate, roas)`
 - `annotation_batches(batch_id, start_date, end_date, grouped_changes, confidence, summary, recommendations)`
 - `annotation_impacts(batch_id, metric_name, baseline_value, post_value, delta_pct, p_value, significant)`
 - `sync_runs(source, started_at, completed_at, status, rows_ingested, errors)`

@@ -1,15 +1,21 @@
-from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Column, Date, DateTime, Float, Integer, String, Text, UniqueConstraint
 
 from app.core.database import Base
 
 
 class ChangeEvent(Base):
     __tablename__ = "change_events"
+    __table_args__ = (
+        UniqueConstraint("timestamp", "scope_level", "scope_id", "change_type", name="uq_change_event_key"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     timestamp = Column(DateTime, index=True, nullable=False)
     scope_level = Column(String(50), index=True, nullable=False)
     scope_id = Column(String(128), index=True, nullable=False)
+    parent_scope_level = Column(String(50), nullable=True)
+    parent_scope_id = Column(String(128), nullable=True)
+    entity_name = Column(String(255), nullable=True)
     change_type = Column(String(100), index=True, nullable=False)
     change_payload = Column(JSON, nullable=False)
     batch_id = Column(String(64), index=True, nullable=False)
@@ -17,11 +23,16 @@ class ChangeEvent(Base):
 
 class GA4Timeseries(Base):
     __tablename__ = "ga4_timeseries"
+    __table_args__ = (
+        UniqueConstraint("date", "scope_level", "scope_id", name="uq_ga4_timeseries_key"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     date = Column(Date, index=True, nullable=False)
     scope_level = Column(String(50), index=True, nullable=False)
     scope_id = Column(String(128), index=True, nullable=False)
+    parent_scope_level = Column(String(50), nullable=True)
+    parent_scope_id = Column(String(128), nullable=True)
     revenue = Column(Float, nullable=False)
     spend = Column(Float, nullable=False)
     cpc = Column(Float, nullable=False)

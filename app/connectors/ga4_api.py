@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from sqlalchemy.orm import Session
 
 from app.connectors.base import IngestResult
+from app.connectors.errors import ConnectorConfigError, FatalConnectorError, RetryableConnectorError
 from app.core.settings import settings
 from app.models import GA4Timeseries
 
@@ -13,19 +14,29 @@ from app.models import GA4Timeseries
 class GA4APIConnector:
     def _require_config(self) -> str:
         if not settings.ga4_property_id:
-            raise RuntimeError("Missing GA4_PROPERTY_ID for live ingestion.")
+            raise ConnectorConfigError("Missing GA4_PROPERTY_ID for live ingestion.")
         if settings.google_application_credentials:
             os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.google_application_credentials
         if not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-            raise RuntimeError("Missing GOOGLE_APPLICATION_CREDENTIALS service-account JSON path.")
+            raise ConnectorConfigError("Missing GOOGLE_APPLICATION_CREDENTIALS service-account JSON path.")
         return settings.ga4_property_id
+
+    @staticmethod
+    def _classify_ga4_error(exc: Exception) -> Exception:
+        msg = str(exc)
+        retry_tokens = ["TooManyRequests", "ResourceExhausted", "ServiceUnavailable", "DeadlineExceeded"]
+        if any(t in msg for t in retry_tokens):
+            return RetryableConnectorError(f"GA4 transient error: {msg}")
+        if "PermissionDenied" in msg or "Unauthenticated" in msg:
+            return ConnectorConfigError(f"GA4 authentication/config error: {msg}")
+        return FatalConnectorError(f"GA4 ingestion failed: {msg}")
 
     def ingest(self, db: Session, since_cursor: str | None = None) -> IngestResult:
         try:
             from google.analytics.data_v1beta import BetaAnalyticsDataClient
             from google.analytics.data_v1beta.types import DateRange, Dimension, Metric, RunReportRequest
         except ImportError as exc:  # pragma: no cover
-            raise RuntimeError(
+            raise ConnectorConfigError(
                 "Missing dependency google-analytics-data. Install with `pip install .[live]`."
             ) from exc
 
@@ -35,21 +46,24 @@ class GA4APIConnector:
         if start > end:
             return IngestResult(rows_ingested=0, next_cursor=since_cursor)
 
-        client = BetaAnalyticsDataClient()
-        request = RunReportRequest(
-            property=f"properties/{property_id}",
-            dimensions=[Dimension(name="date")],
-            metrics=[
-                Metric(name="totalRevenue"),
-                Metric(name="advertiserAdCost"),
-                Metric(name="advertiserAdClicks"),
-                Metric(name="advertiserAdImpressions"),
-                Metric(name="conversions"),
-            ],
-            date_ranges=[DateRange(start_date=start.isoformat(), end_date=end.isoformat())],
-            limit=100000,
-        )
-        report = client.run_report(request)
+        try:
+            client = BetaAnalyticsDataClient()
+            request = RunReportRequest(
+                property=f"properties/{property_id}",
+                dimensions=[Dimension(name="date")],
+                metrics=[
+                    Metric(name="totalRevenue"),
+                    Metric(name="advertiserAdCost"),
+                    Metric(name="advertiserAdClicks"),
+                    Metric(name="advertiserAdImpressions"),
+                    Metric(name="conversions"),
+                ],
+                date_ranges=[DateRange(start_date=start.isoformat(), end_date=end.isoformat())],
+                limit=100000,
+            )
+            report = client.run_report(request)
+        except Exception as exc:  # pragma: no cover
+            raise self._classify_ga4_error(exc) from exc
 
         rows = 0
         next_cursor = since_cursor
@@ -92,6 +106,8 @@ class GA4APIConnector:
                         date=row_date,
                         scope_level="account",
                         scope_id=property_id,
+                        parent_scope_level=None,
+                        parent_scope_id=None,
                         revenue=revenue,
                         spend=spend,
                         cpc=cpc,

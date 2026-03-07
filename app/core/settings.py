@@ -22,6 +22,9 @@ class Settings(BaseModel):
     min_effect_roas_pct: float = _get_float("MIN_EFFECT_ROAS_PCT", 10.0)
     grouping_window_hours: int = _get_int("GROUPING_WINDOW_HOURS", 48)
     min_window_days: int = _get_int("MIN_WINDOW_DAYS", 7)
+    annotation_min_clicks: int = _get_int("ANNOTATION_MIN_CLICKS", 150)
+    annotation_min_conversions: int = _get_int("ANNOTATION_MIN_CONVERSIONS", 10)
+    annotation_max_baseline_cv: float = _get_float("ANNOTATION_MAX_BASELINE_CV", 0.5)
 
     ingest_retries: int = _get_int("INGEST_RETRIES", 3)
     ingest_retry_backoff_seconds: float = _get_float("INGEST_RETRY_BACKOFF_SECONDS", 0.5)

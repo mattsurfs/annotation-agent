@@ -1,4 +1,6 @@
-timestamp,scope_level,scope_id,change_type,change_payload
-2026-03-01T09:10:00,account,acct_1,keyword_add,Added broad-match keyword set
-2026-03-01T11:00:00,campaign,camp_12,match_type_edit,Changed phrase to broad on top ad group
-2026-03-02T08:45:00,campaign,camp_7,budget_change,Increased budget by 25 percent
+timestamp,scope_level,scope_id,parent_scope_level,parent_scope_id,entity_name,change_type,change_payload
+2026-03-01T09:10:00,account,acct_1,,,Main Account,keyword_add,Added broad-match keyword set
+2026-03-01T11:00:00,campaign,camp_12,account,acct_1,Brand Search,match_type_edit,Changed phrase to broad on top ad group
+2026-03-02T08:45:00,campaign,camp_7,account,acct_1,Prospecting,budget_change,Increased budget by 25 percent
+2026-03-02T09:20:00,ad_group,ag_73,campaign,camp_7,Shoes Generic,keyword_add,Added high volume term
+2026-03-02T10:10:00,keyword,kw_981,ad_group,ag_73,running shoes broad,match_type_edit,Set keyword to broad
